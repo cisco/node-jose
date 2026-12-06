@@ -904,6 +904,29 @@ describe("jwk/keystore", function() {
         ]
       };
 
+      it("ignores unknown key types before and after supported keys", function() {
+        var keys = [{ kty: "AKP", alg: "ML-DSA-44", kid: "onevalue" }]
+          .concat(props.keys, [{ kty: "future", kid: "twovalue" }]);
+        return JWK.store.KeyStore.asKeyStore({ keys: keys }).then(function(ks) {
+          assert.equal(ks.all().length, 2);
+          assert.equal(ks.get("onevalue").kty, "oct");
+          assert.equal(ks.get("twovalue").kty, "oct");
+        });
+      });
+      it("imports a set containing only unknown types as an empty store", function() {
+        return JWK.store.KeyStore.asKeyStore({ keys: [{ kty: "future" }] })
+          .then(function(ks) {
+            assert.deepEqual(ks.all(), []);
+          });
+      });
+      it("still rejects a key without a key type", function() {
+        return JWK.store.KeyStore.asKeyStore({ keys: [{}] })
+          .then(function() {
+            assert.fail("expected key import to fail");
+          }, function(err) {
+            assert.instanceOf(err, Error);
+          });
+      });
       it("coerces a JSON Object to a JWK.KeyStore instance", function() {
         var promise = Promise.resolve(props);
         promise = promise.then(function(json) {
